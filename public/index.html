@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Deployer Engine</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-thumb { background: #4b5563; border-radius: 4px; }
+        .terminal-bg { background-color: #0d1117; }
+        input[type="checkbox"]:checked+span { color: #60a5fa; font-weight: bold; }
+        .modal-bg { background-color: rgba(0, 0, 0, 0.85); backdrop-filter: blur(4px); }
+    </style>
+</head>
+
+<body class="bg-gray-950 text-gray-200 font-sans min-h-screen">
+
+    <div id="authModal" class="fixed inset-0 z-50 flex items-center justify-center modal-bg hidden">
+        <div class="bg-gray-900 border border-gray-800 w-full max-w-md p-6 rounded-2xl shadow-2xl">
+            <h3 class="text-xl font-bold text-white mb-1">Github Authentication</h3>
+            <p class="text-gray-400 text-sm mb-6">Data disimpan di browser Anda.</p>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-[10px] font-black uppercase text-gray-500 mb-1">Username</label>
+                    <input id="username" type="text" placeholder="Github Username" class="w-full bg-gray-800 border border-gray-700 rounded-lg p-2.5 outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-black uppercase text-gray-500 mb-1">Personal Access Token</label>
+                    <input id="token" type="password" placeholder="ghp_xxxx" class="w-full bg-gray-800 border border-gray-700 rounded-lg p-2.5 outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <button onclick="saveAuth()" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-2.5 rounded-xl transition-all">Simpan & Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="scriptModal" class="fixed inset-0 z-50 flex items-center justify-center modal-bg hidden">
+        <div class="bg-gray-900 border border-gray-800 w-full max-w-3xl p-6 rounded-2xl shadow-2xl flex flex-col h-[80vh]">
+            <div class="flex justify-between items-center mb-4">
+                <div>
+                    <h3 class="text-xl font-bold text-white">Bash Script Editor</h3>
+                    <p class="text-gray-400 text-xs">Instruksi yang dijalankan setelah environment siap.</p>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="downloadScriptTemplate()" class="text-xs bg-gray-800 hover:bg-gray-700 px-3 py-1.5 rounded-lg border border-gray-700 text-blue-400 font-bold">⬇ Download Template</button>
+                    <button onclick="toggleScriptModal()" class="text-gray-400 hover:text-white">✕</button>
+                </div>
+            </div>
+
+            <textarea id="bashScript" class="flex-grow w-full bg-black border border-gray-800 rounded-xl p-4 font-mono text-sm text-green-500 focus:ring-2 focus:ring-green-500 outline-none resize-none" placeholder="# Contoh: npm install && npm run build"></textarea>
+
+            <div class="mt-4 flex justify-end gap-3">
+                <button onclick="toggleScriptModal()" class="bg-blue-600 hover:bg-blue-500 text-white font-bold px-8 py-2.5 rounded-xl transition-all shadow-lg">Selesai</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="max-w-6xl mx-auto py-10 px-4">
+        <div class="flex items-center justify-between mb-8">
+            <div class="flex items-center gap-4">
+                <div class="bg-blue-600 p-3 rounded-xl">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-3xl font-extrabold tracking-tight text-white">Deployer</h1>
+                    <p class="text-gray-400">Automated Runtime Manager</p>
+                </div>
+            </div>
+            <button onclick="toggleAuthModal()" class="bg-gray-800 hover:bg-gray-700 px-4 py-2 rounded-lg border border-gray-700 text-sm font-bold flex gap-2 items-center">
+                <span>🔐</span> Github Auth
+            </button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 space-y-6">
+                <div class="bg-gray-900 border border-gray-800 p-6 rounded-2xl">
+                    <h2 class="text-lg font-semibold mb-4 text-blue-400 border-b border-gray-800 pb-2">Project Source</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="md:col-span-2">
+                            <label class="block text-[10px] font-black uppercase text-gray-500 mb-1">Git Repository URL</label>
+                            <input id="repoUrl" type="text" placeholder="https://github.com/user/repo" class="w-full bg-gray-800 border border-gray-700 rounded-lg p-2.5 outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-black uppercase text-gray-500 mb-1">Branch</label>
+                            <input id="branch" type="text" value="main" class="w-full bg-gray-800 border border-gray-700 rounded-lg p-2.5 outline-none">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-gray-900 border border-gray-800 p-6 rounded-2xl">
+                    <h2 class="text-lg font-semibold mb-4 text-purple-400 border-b border-gray-800 pb-2">Stack & Runtimes</h2>
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        <div class="space-y-2">
+                            <p class="text-[10px] font-black text-gray-600 uppercase tracking-tighter">Languages</p>
+                            <label class="flex items-center gap-2 cursor-pointer group"><input type="checkbox" name="rt" value="npm" class="w-4 h-4 rounded border-gray-700 bg-gray-800 text-blue-600"> <span class="text-sm">Node.js</span></label>
+                            <label class="flex items-center gap-2 cursor-pointer group"><input type="checkbox" name="rt" value="python" class="w-4 h-4 rounded border-gray-700 bg-gray-800 text-blue-600"> <span class="text-sm">Python 3</span></label>
+                        </div>
+                        <div class="space-y-2">
+                            <p class="text-[10px] font-black text-gray-600 uppercase tracking-tighter">Web Servers</p>
+                            <label class="flex items-center gap-2 cursor-pointer group"><input type="checkbox" name="rt" value="nginx" class="w-4 h-4 rounded border-gray-700 bg-gray-800 text-blue-600"> <span class="text-sm">Nginx</span></label>
+                            <label class="flex items-center gap-2 cursor-pointer group"><input type="checkbox" name="rt" value="frankenphp" class="w-4 h-4 rounded border-gray-700 bg-gray-800 text-blue-600"> <span class="text-sm">FrankenPHP</span></label>
+                        </div>
+                        <div class="space-y-2">
+                            <p class="text-[10px] font-black text-gray-600 uppercase tracking-tighter">Caching</p>
+                            <label class="flex items-center gap-2 cursor-pointer group"><input type="checkbox" name="rt" value="redis" class="w-4 h-4 rounded border-gray-700 bg-gray-800 text-blue-600"> <span class="text-sm">Redis</span></label>
+                        </div>
+                        <div class="space-y-2 text-gray-400 italic text-[11px] py-4">
+                            Golang & Postgres sudah otomatis terinstall, dan akan dibuatkan akun superuser (supersuper) otomatis.
+                        </div>
+                    </div>
+
+                    <div class="mt-6 pt-6 border-t border-gray-800">
+                        <button onclick="toggleScriptModal()" class="w-full border-2 border-dashed border-gray-700 hover:border-blue-500/50 py-4 rounded-xl text-gray-500 hover:text-blue-400 transition-all font-bold text-sm">
+                            📝 Konfigurasi Post-Deployment Script
+                        </button>
+                    </div>
+                </div>
+
+                <button onclick="executeDeploy()" id="deployBtn" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-4 rounded-2xl transition-all shadow-xl text-lg">
+                    MULAI PROSES DEPLOYMENT
+                </button>
+            </div>
+
+            <div class="lg:col-span-1">
+                <div class="bg-gray-900 border border-gray-800 rounded-2xl h-full flex flex-col overflow-hidden min-h-[500px]">
+                    <div class="p-4 border-b border-gray-800 flex justify-between items-center bg-gray-800/50">
+                        <span class="text-xs font-bold uppercase tracking-widest text-gray-400">Live Console</span>
+                        <span class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
+                    </div>
+                    <pre id="terminal" class="flex-grow p-4 text-[10px] font-mono terminal-bg overflow-y-auto text-gray-400 leading-relaxed">Menunggu instruksi...</pre>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Modal Auth
+        function toggleAuthModal() {
+            document.getElementById('authModal').classList.toggle('hidden');
+            document.getElementById('username').value = localStorage.getItem('gh_user') || '';
+            document.getElementById('token').value = localStorage.getItem('gh_token') || '';
+        }
+
+        function saveAuth() {
+            localStorage.setItem('gh_user', document.getElementById('username').value);
+            localStorage.setItem('gh_token', document.getElementById('token').value);
+            toggleAuthModal();
+        }
+
+        // Modal Script
+        function toggleScriptModal() {
+            document.getElementById('scriptModal').classList.toggle('hidden');
+        }
+
+        // Feature: Download Template Script
+        function downloadScriptTemplate() {
+            const template = `#!/bin/bash
+
+set -e
+
+APP_NAME="myapp"
+APP_DIR="$HOME/deployer/myapp"
+SERVICE_NAME="myapp.service"
+LOG_DIR="/var/log/deployer"
+ENV_FILE="$APP_DIR/.env"
+ENV_EXAMPLE="$APP_DIR/.env.example"
+SERVICE_FILE_SOURCE="$APP_DIR/deploy/$SERVICE_NAME"
+SERVICE_FILE_TARGET="/etc/systemd/system/$SERVICE_NAME"
+
+echo "Starting deployment..."
+
+# ===============================
+# INIT ALIAS
+# ===============================
+echo "Initializing aliases..."
+
+alias node=$(which node 2>/dev/null || echo "")
+alias npm=$(which npm 2>/dev/null || echo "")
+alias artisan="php $APP_DIR/artisan"
+
+# ===============================
+# CREATE LOG FOLDER
+# ===============================
+echo "Creating log directory..."
+
+sudo mkdir -p $LOG_DIR
+sudo chown -R $USER:$USER $LOG_DIR
+
+# ===============================
+# STOP SERVICE
+# ===============================
+echo "Stopping service (if running)..."
+
+if systemctl list-units --full -all | grep -q "$SERVICE_NAME"; then
+    sudo systemctl stop $APP_NAME || true
+fi
+
+# ===============================
+# HANDLE .ENV
+# ===============================
+echo "Handling .env file..."
+
+if [ -f "$ENV_FILE" ]; then
+    echo "Updating existing .env values..."
+
+    # Contoh replace value
+    sed -i "s/^APP_ENV=.*/APP_ENV=production/" $ENV_FILE
+    sed -i "s/^APP_DEBUG=.*/APP_DEBUG=false/" $ENV_FILE
+else
+    echo "Creating .env from example..."
+    cp $ENV_EXAMPLE $ENV_FILE
+fi
+
+# ===============================
+# INSTALL DEPENDENCIES
+# ===============================
+echo "Installing dependencies..."
+
+cd $APP_DIR
+
+if [ -f "package.json" ]; then
+    npm install
+fi
+
+if [ -f "bun.lockb" ]; then
+    bun install
+fi
+
+if [ -f "composer.json" ]; then
+    composer install --no-dev --optimize-autoloader
+fi
+
+# ===============================
+# BUILD STEP (IF NEEDED)
+# ===============================
+if grep -q "\"build\":" package.json 2>/dev/null; then
+    echo "Running build..."
+    npm run build
+fi
+
+# ===============================
+# CREATE / UPDATE CRONTAB
+# ===============================
+echo "Setting up cron job..."
+
+CRON_JOB="* * * * * cd $APP_DIR && php artisan schedule:run >> $LOG_DIR/cron.log 2>&1"
+
+( crontab -l 2>/dev/null | grep -v "artisan schedule:run" ; echo "$CRON_JOB" ) | crontab -
+
+# ===============================
+# INSTALL SERVICE FILE
+# ===============================
+echo "Installing systemd service..."
+
+if [ -f "$SERVICE_FILE_SOURCE" ]; then
+    sudo cp $SERVICE_FILE_SOURCE $SERVICE_FILE_TARGET
+else
+    echo "Service file not found in deploy folder!"
+    exit 1
+fi
+
+# ===============================
+# RELOAD & START SERVICE
+# ===============================
+echo "Reloading systemd..."
+
+sudo systemctl daemon-reload
+sudo systemctl enable $APP_NAME
+sudo systemctl start $APP_NAME
+
+echo "Deployment completed successfully!"
+`;
+            const blob = new Blob([template], { type: 'text/plain' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'example-script.sh';
+            a.click();
+        }
+
+        async function executeDeploy() {
+            const btn = document.getElementById('deployBtn');
+            const terminal = document.getElementById('terminal');
+
+            const user = localStorage.getItem('gh_user');
+            const token = localStorage.getItem('gh_token');
+
+            if (!user || !token) {
+                alert("Isi Github Auth dulu!"); toggleAuthModal(); return;
+            }
+
+            btn.disabled = true;
+            btn.innerHTML = "⏳ Deploying...";
+            terminal.innerHTML = "Initializing...\n";
+
+            const payload = {
+                repoUrl: document.getElementById('repoUrl').value,
+                username: user,
+                token: token,
+                branch: document.getElementById('branch').value,
+                runtimes: Array.from(document.querySelectorAll('input[name="rt"]:checked')).map(cb => cb.value),
+                bashScript: document.getElementById('bashScript').value
+            };
+
+            try {
+                const response = await fetch('/deploy', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await response.json();
+                terminal.innerHTML += data.output.replace(/\n/g, '<br>');
+            } catch (err) {
+                terminal.innerHTML += "CRITICAL ERROR: Connection Failed.";
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = "MULAI PROSES DEPLOYMENT";
+                terminal.scrollTop = terminal.scrollHeight;
+            }
+        }
+    </script>
+</body>
+</html>
