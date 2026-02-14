@@ -127,6 +127,12 @@ export const DeployController = {
                     }
 
                     await $`composer global require laravel/installer`;
+
+                    const hasNode = (await $`command -v node`.quiet()).exitCode === 0;
+                    if (!hasNode) {
+                        prepLog += "Installing Node.js via NVM/NodeSource...\n";
+                        await $`curl -fsSL https://deb.nodesource.com/setup_20.x | sudo bash - && sudo apt-get install -y nodejs`;
+                    }
                 }
             }
             return { success: true, output: prepLog + "\n" + result };

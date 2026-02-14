@@ -4,7 +4,7 @@ import { writeFile, mkdir } from 'node:fs/promises';
 import path from 'path';
 
 export const LaravelController = {
-    async manage({ body }: { body: any }) {
+    async install({ body }: { body: any }) {
         const { targetPath } = body;
         const dbConfig = {
             user: 'supersuper',

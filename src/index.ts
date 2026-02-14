@@ -17,7 +17,7 @@ const app = new Elysia()
             bashScript: t.String()
         })
     })
-    .post('/api/laravel/manage', LaravelController.manage, {
+    .post('/api/laravel/install', LaravelController.install, {
         body: t.Object({
             targetPath: t.String()
         })

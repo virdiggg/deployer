@@ -37,7 +37,7 @@
             btn.disabled = true;
             logs.innerHTML = "Processing...";
 
-            const res = await fetch('/api/laravel/manage', {
+            const res = await fetch('/api/laravel/install', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ targetPath: path })
