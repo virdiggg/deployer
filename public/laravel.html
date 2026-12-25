@@ -4,48 +4,97 @@
 <head>
     <meta charset="UTF-8">
     <title>Laravel Manager</title>
+    <meta name="theme-color" content="#030712">
+    <link rel="icon" href="/favicon.ico" sizes="48x48">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="/icons/icon-192.png" type="image/png" sizes="192x192">
+    <link rel="apple-touch-icon" href="/icons/icon-180.png">
+    <link rel="manifest" href="/manifest.webmanifest">
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
 
 <body class="bg-gray-950 text-white p-10">
     <div class="max-w-2xl mx-auto">
-        <h1 class="text-2xl font-bold mb-6">Laravel Path Manager</h1>
+        <div class="flex items-center justify-between mb-6">
+            <h1 class="text-2xl font-bold">Laravel Path Manager</h1>
+            <a href="/" class="text-sm text-blue-400 hover:underline">← Deployer</a>
+        </div>
 
-        <div class="bg-gray-900 p-6 rounded-xl border border-gray-800">
-            <label class="block text-xs font-bold text-gray-500 mb-2 uppercase">Absolute Path</label>
-            <input id="targetPath" type="text" placeholder="/var/www/my-laravel-app"
-                class="w-full bg-gray-800 border border-gray-700 rounded-lg p-3 mb-4 outline-none focus:ring-2 focus:ring-blue-500">
+        <div class="bg-gray-900 p-6 rounded-xl border border-gray-800 space-y-4">
+            <div>
+                <label class="block text-xs font-bold text-gray-500 mb-2 uppercase">Deployer Token</label>
+                <input id="deployerToken" type="password" placeholder="Lihat DEPLOYER_TOKEN di ~/deployer/.env"
+                    class="w-full bg-gray-800 border border-gray-700 rounded-lg p-3 outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-gray-500 mb-2 uppercase">Absolute Path</label>
+                <input id="targetPath" type="text" placeholder="/home/user/deployer/deployments/my-laravel-app"
+                    class="w-full bg-gray-800 border border-gray-700 rounded-lg p-3 outline-none focus:ring-2 focus:ring-blue-500">
+                <p class="text-[11px] text-gray-500 mt-1">Folder kosong → install Laravel baru. Folder berisi Laravel → hanya dikonfigurasi.</p>
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-gray-500 mb-2 uppercase">Nama Database (opsional)</label>
+                <input id="dbName" type="text" placeholder="default: nama folder"
+                    class="w-full bg-gray-800 border border-gray-700 rounded-lg p-3 outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
 
             <button onclick="processLaravel()" id="btn"
-                class="w-full bg-green-600 hover:bg-green-500 py-3 rounded-lg font-bold transition-all">
+                class="w-full bg-green-600 hover:bg-green-500 disabled:opacity-50 py-3 rounded-lg font-bold transition-all">
                 Check & Provisioning
             </button>
         </div>
 
         <pre id="logs"
-            class="mt-6 p-4 bg-black border border-gray-800 rounded-xl text-sm font-mono text-blue-400 overflow-y-auto max-h-96 whitespace-pre-wrap"></pre>
+            class="mt-6 p-4 bg-black border border-gray-800 rounded-xl text-sm font-mono text-blue-400 overflow-y-auto max-h-[32rem] whitespace-pre-wrap break-all"></pre>
     </div>
 
     <script>
+        const tokenInput = document.getElementById('deployerToken');
+        tokenInput.value = localStorage.getItem('deployer_token') || '';
+
+        const sleep = ms => new Promise(r => setTimeout(r, ms));
+
         async function processLaravel() {
-            const path = document.getElementById('targetPath').value;
+            const targetPath = document.getElementById('targetPath').value.trim();
+            const dbName = document.getElementById('dbName').value.trim();
+            const token = tokenInput.value.trim();
             const btn = document.getElementById('btn');
             const logs = document.getElementById('logs');
 
-            if (!path) return alert('Isi path dulu!');
+            if (!token) return alert('Isi Deployer Token dulu!');
+            if (!targetPath) return alert('Isi path dulu!');
+            localStorage.setItem('deployer_token', token);
+
+            const headers = { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token };
 
             btn.disabled = true;
-            logs.innerHTML = "Processing...";
+            logs.textContent = "Processing...\n";
 
-            const res = await fetch('/api/laravel/install', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ targetPath: path })
-            });
+            try {
+                const res = await fetch('/api/laravel/install', {
+                    method: 'POST',
+                    headers,
+                    body: JSON.stringify({ targetPath, dbName })
+                });
+                const data = await res.json();
+                if (!res.ok || !data.jobId) throw new Error(data.output || data.message || res.statusText);
 
-            const data = await res.json();
-            logs.innerHTML = data.output;
-            btn.disabled = false;
+                let offset = 0;
+                while (true) {
+                    const r = await fetch(`/api/jobs/${data.jobId}?offset=${offset}`, { headers });
+                    const j = await r.json();
+                    if (!r.ok) throw new Error(j.output || r.statusText);
+                    logs.textContent += j.log;
+                    logs.scrollTop = logs.scrollHeight;
+                    offset = j.offset;
+                    if (j.status !== 'running') break;
+                    await sleep(1000);
+                }
+            } catch (err) {
+                logs.textContent += "\nERROR: " + err.message;
+            } finally {
+                btn.disabled = false;
+            }
         }
     </script>
 </body>

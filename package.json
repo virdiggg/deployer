@@ -8,7 +8,10 @@
     "typescript": "^5"
   },
   "dependencies": {
-    "@elysiajs/static": "^1.4.7",
     "elysia": "^1.4.25"
+  },
+  "scripts": {
+    "start": "bun run src/index.ts",
+    "dev": "bun --watch src/index.ts"
   }
 }

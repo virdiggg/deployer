@@ -5,6 +5,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Deployer Engine</title>
+    <meta name="theme-color" content="#030712">
+    <link rel="icon" href="/favicon.ico" sizes="48x48">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="/icons/icon-192.png" type="image/png" sizes="192x192">
+    <link rel="apple-touch-icon" href="/icons/icon-180.png">
+    <link rel="manifest" href="/manifest.webmanifest">
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
         ::-webkit-scrollbar { width: 8px; }
@@ -19,9 +25,14 @@
 
     <div id="authModal" class="fixed inset-0 z-50 flex items-center justify-center modal-bg hidden">
         <div class="bg-gray-900 border border-gray-800 w-full max-w-md p-6 rounded-2xl shadow-2xl">
-            <h3 class="text-xl font-bold text-white mb-1">Github Authentication</h3>
+            <h3 class="text-xl font-bold text-white mb-1">Authentication</h3>
             <p class="text-gray-400 text-sm mb-6">Data disimpan di browser Anda.</p>
             <div class="space-y-4">
+                <div>
+                    <label class="block text-[10px] font-black uppercase text-gray-500 mb-1">Deployer Token (wajib)</label>
+                    <input id="deployerToken" type="password" placeholder="Lihat DEPLOYER_TOKEN di ~/deployer/.env" class="w-full bg-gray-800 border border-gray-700 rounded-lg p-2.5 outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <p class="text-gray-500 text-xs pt-2 border-t border-gray-800">Github (opsional, hanya untuk repo private)</p>
                 <div>
                     <label class="block text-[10px] font-black uppercase text-gray-500 mb-1">Username</label>
                     <input id="username" type="text" placeholder="Github Username" class="w-full bg-gray-800 border border-gray-700 rounded-lg p-2.5 outline-none focus:ring-2 focus:ring-blue-500">
@@ -40,7 +51,7 @@
             <div class="flex justify-between items-center mb-4">
                 <div>
                     <h3 class="text-xl font-bold text-white">Bash Script Editor</h3>
-                    <p class="text-gray-400 text-xs">Instruksi yang dijalankan setelah environment siap.</p>
+                    <p class="text-gray-400 text-xs">Dijalankan di folder repo setelah clone. Variabel tersedia: $APP_NAME, $APP_DIR, $APP_PORT, $APP_DOMAIN, $BRANCH, $DEPLOY_ID.</p>
                 </div>
                 <div class="flex gap-2">
                     <button onclick="downloadScriptTemplate()" class="text-xs bg-gray-800 hover:bg-gray-700 px-3 py-1.5 rounded-lg border border-gray-700 text-blue-400 font-bold">⬇ Download Template</button>
@@ -70,7 +81,7 @@
                 </div>
             </div>
             <button onclick="toggleAuthModal()" class="bg-gray-800 hover:bg-gray-700 px-4 py-2 rounded-lg border border-gray-700 text-sm font-bold flex gap-2 items-center">
-                <span>🔐</span> Github Auth
+                <span>🔐</span> Auth
             </button>
         </div>
 
@@ -87,7 +98,16 @@
                             <label class="block text-[10px] font-black uppercase text-gray-500 mb-1">Branch</label>
                             <input id="branch" type="text" value="main" class="w-full bg-gray-800 border border-gray-700 rounded-lg p-2.5 outline-none">
                         </div>
+                        <div>
+                            <label class="block text-[10px] font-black uppercase text-gray-500 mb-1">App Port</label>
+                            <input id="appPort" type="number" value="8000" min="1" max="65535" class="w-full bg-gray-800 border border-gray-700 rounded-lg p-2.5 outline-none">
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-[10px] font-black uppercase text-gray-500 mb-1">Domain (wajib jika Nginx)</label>
+                            <input id="domain" type="text" placeholder="app.example.com" class="w-full bg-gray-800 border border-gray-700 rounded-lg p-2.5 outline-none">
+                        </div>
                     </div>
+                    <p class="text-[11px] text-gray-500 mt-3">Repo di-clone ke <code>~/deployer/deployments/&lt;nama-repo&gt;</code>. Deploy ulang = <code>git fetch</code> + <code>reset --hard</code> (file .env &amp; file yang di-ignore tetap aman). Nginx menjadi reverse proxy ke App Port; FrankenPHP listen di App Port.</p>
                 </div>
 
                 <div class="bg-gray-900 border border-gray-800 p-6 rounded-2xl">
@@ -102,7 +122,7 @@
                         <div class="space-y-2">
                             <p class="text-[10px] font-black text-gray-600 uppercase tracking-tighter">Web Servers</p>
                             <label class="flex items-center gap-2 cursor-pointer group"><input type="checkbox" name="rt" value="nginx" class="w-4 h-4 rounded border-gray-700 bg-gray-800 text-blue-600"> <span class="text-sm">Nginx</span></label>
-                            <label class="flex items-center gap-2 cursor-pointer group"><input type="checkbox" name="rt" value="frankenphp" class="w-4 h-4 rounded border-gray-700 bg-gray-800 text-blue-600"> <span class="text-sm">FrankenPHP</span></label>
+                            <label class="flex items-center gap-2 cursor-pointer group"><input type="checkbox" name="rt" value="frankenphp" class="w-4 h-4 rounded border-gray-700 bg-gray-800 text-blue-600"> <span class="text-sm">FrankenPHP <span class="text-gray-500">(Podman)</span></span></label>
                         </div>
                         <div class="space-y-2">
                             <p class="text-[10px] font-black text-gray-600 uppercase tracking-tighter">Caching</p>
@@ -129,9 +149,9 @@
                 <div class="bg-gray-900 border border-gray-800 rounded-2xl h-full flex flex-col overflow-hidden min-h-[500px]">
                     <div class="p-4 border-b border-gray-800 flex justify-between items-center bg-gray-800/50">
                         <span class="text-xs font-bold uppercase tracking-widest text-gray-400">Live Console</span>
-                        <span class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
+                        <span id="statusDot" class="w-2 h-2 rounded-full bg-gray-500"></span>
                     </div>
-                    <pre id="terminal" class="flex-grow p-4 text-[10px] font-mono terminal-bg overflow-y-auto text-gray-400 leading-relaxed">Menunggu instruksi...</pre>
+                    <pre id="terminal" class="flex-grow p-4 text-[10px] font-mono terminal-bg overflow-y-auto text-gray-400 leading-relaxed whitespace-pre-wrap break-all max-h-[75vh]">Menunggu instruksi...</pre>
                 </div>
             </div>
         </div>
@@ -141,11 +161,13 @@
         // Modal Auth
         function toggleAuthModal() {
             document.getElementById('authModal').classList.toggle('hidden');
+            document.getElementById('deployerToken').value = localStorage.getItem('deployer_token') || '';
             document.getElementById('username').value = localStorage.getItem('gh_user') || '';
             document.getElementById('token').value = localStorage.getItem('gh_token') || '';
         }
 
         function saveAuth() {
+            localStorage.setItem('deployer_token', document.getElementById('deployerToken').value.trim());
             localStorage.setItem('gh_user', document.getElementById('username').value);
             localStorage.setItem('gh_token', document.getElementById('token').value);
             toggleAuthModal();
@@ -162,8 +184,9 @@
 
 set -e
 
-APP_NAME="myapp"
-APP_DIR="$HOME/deployer/myapp"
+# APP_NAME, APP_DIR, APP_PORT, BRANCH otomatis diisi oleh Deployer.
+APP_NAME="\${APP_NAME:-myapp}"
+APP_DIR="\${APP_DIR:-$HOME/deployer/deployments/myapp}"
 SERVICE_NAME="myapp.service"
 LOG_DIR="/var/log/deployer"
 ENV_FILE="$APP_DIR/.env"
@@ -172,15 +195,6 @@ SERVICE_FILE_SOURCE="$APP_DIR/deploy/$SERVICE_NAME"
 SERVICE_FILE_TARGET="/etc/systemd/system/$SERVICE_NAME"
 
 echo "Starting deployment..."
-
-# ===============================
-# INIT ALIAS
-# ===============================
-echo "Initializing aliases..."
-
-alias node=$(which node 2>/dev/null || echo "")
-alias npm=$(which npm 2>/dev/null || echo "")
-alias artisan="php $APP_DIR/artisan"
 
 # ===============================
 # CREATE LOG FOLDER
@@ -195,7 +209,7 @@ sudo chown -R $USER:$USER $LOG_DIR
 # ===============================
 echo "Stopping service (if running)..."
 
-if systemctl list-units --full -all | grep -q "$SERVICE_NAME"; then
+if systemctl list-unit-files "$SERVICE_NAME" >/dev/null 2>&1; then
     sudo systemctl stop $APP_NAME || true
 fi
 
@@ -222,12 +236,10 @@ echo "Installing dependencies..."
 
 cd $APP_DIR
 
-if [ -f "package.json" ]; then
-    npm install
-fi
-
-if [ -f "bun.lockb" ]; then
+if [ -f "bun.lockb" ] || [ -f "bun.lock" ]; then
     bun install
+elif [ -f "package.json" ]; then
+    npm install
 fi
 
 if [ -f "composer.json" ]; then
@@ -247,9 +259,10 @@ fi
 # ===============================
 echo "Setting up cron job..."
 
-CRON_JOB="* * * * * cd $APP_DIR && php artisan schedule:run >> $LOG_DIR/cron.log 2>&1"
-
-( crontab -l 2>/dev/null | grep -v "artisan schedule:run" ; echo "$CRON_JOB" ) | crontab -
+if [ -f "artisan" ]; then
+    CRON_JOB="* * * * * cd $APP_DIR && php artisan schedule:run >> $LOG_DIR/cron.log 2>&1"
+    ( crontab -l 2>/dev/null | grep -v "cd $APP_DIR && php artisan schedule:run" ; echo "$CRON_JOB" ) | crontab -
+fi
 
 # ===============================
 # INSTALL SERVICE FILE
@@ -282,26 +295,61 @@ echo "Deployment completed successfully!"
             a.click();
         }
 
+        const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+        function authHeaders() {
+            return {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer ' + (localStorage.getItem('deployer_token') || '')
+            };
+        }
+
+        function setDot(state) {
+            const dot = document.getElementById('statusDot');
+            dot.className = 'w-2 h-2 rounded-full ' + ({
+                running: 'bg-yellow-400 animate-pulse', success: 'bg-green-500', failed: 'bg-red-500'
+            }[state] || 'bg-gray-500');
+        }
+
+        async function followJob(jobId, terminal) {
+            let offset = 0;
+            while (true) {
+                const res = await fetch(`/api/jobs/${jobId}?offset=${offset}`, { headers: authHeaders() });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.output || res.statusText);
+                if (data.log) {
+                    const atBottom = terminal.scrollTop + terminal.clientHeight >= terminal.scrollHeight - 20;
+                    terminal.textContent += data.log;
+                    if (atBottom) terminal.scrollTop = terminal.scrollHeight;
+                }
+                offset = data.offset;
+                if (data.status !== 'running') return data.status;
+                await sleep(1000);
+            }
+        }
+
         async function executeDeploy() {
             const btn = document.getElementById('deployBtn');
             const terminal = document.getElementById('terminal');
 
-            const user = localStorage.getItem('gh_user');
-            const token = localStorage.getItem('gh_token');
-
-            if (!user || !token) {
-                alert("Isi Github Auth dulu!"); toggleAuthModal(); return;
+            if (!localStorage.getItem('deployer_token')) {
+                alert("Isi Deployer Token dulu!"); toggleAuthModal(); return;
             }
+            const repoUrl = document.getElementById('repoUrl').value.trim();
+            if (!repoUrl) { alert('Isi Git Repository URL dulu!'); return; }
 
             btn.disabled = true;
             btn.innerHTML = "⏳ Deploying...";
-            terminal.innerHTML = "Initializing...\n";
+            terminal.textContent = "Initializing...\n";
+            setDot('running');
 
             const payload = {
-                repoUrl: document.getElementById('repoUrl').value,
-                username: user,
-                token: token,
-                branch: document.getElementById('branch').value,
+                repoUrl,
+                username: localStorage.getItem('gh_user') || '',
+                token: localStorage.getItem('gh_token') || '',
+                branch: document.getElementById('branch').value.trim() || 'main',
+                appPort: parseInt(document.getElementById('appPort').value, 10) || 8000,
+                domain: document.getElementById('domain').value.trim(),
                 runtimes: Array.from(document.querySelectorAll('input[name="rt"]:checked')).map(cb => cb.value),
                 bashScript: document.getElementById('bashScript').value
             };
@@ -309,13 +357,15 @@ echo "Deployment completed successfully!"
             try {
                 const response = await fetch('/deploy', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: authHeaders(),
                     body: JSON.stringify(payload)
                 });
                 const data = await response.json();
-                terminal.innerHTML += data.output.replace(/\n/g, '<br>');
+                if (!response.ok || !data.jobId) throw new Error(data.output || data.message || response.statusText);
+                setDot(await followJob(data.jobId, terminal));
             } catch (err) {
-                terminal.innerHTML += "CRITICAL ERROR: Connection Failed.";
+                setDot('failed');
+                terminal.textContent += "\nERROR: " + err.message;
             } finally {
                 btn.disabled = false;
                 btn.innerHTML = "MULAI PROSES DEPLOYMENT";
